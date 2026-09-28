@@ -1,0 +1,21 @@
+{
+  "name": "antara-kita",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "php -d upload_max_filesize=60M -d post_max_size=750M -d max_file_uploads=12 -S 0.0.0.0:8088 -t public dev-server.php",
+    "test": "php artisan test"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "laravel-vite-plugin": "^1.2.0",
+    "vite": "^6.1.0"
+  }
+}
