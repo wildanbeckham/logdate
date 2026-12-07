@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Heart, Image as ImageIcon, LoaderCircle, Paperclip, Pencil, PiggyBank, Plus, ReceiptText, Search, Trash2, UploadCloud, UserRound, Users, Wallet, X } from 'lucide-react';
-import { api, send, Dialog, EmptyState, PageHeading, formatDate, today } from './lib.jsx';
+import { Dialog, EmptyState, PageHeading, formatDate, today } from './lib.jsx';
+import * as db from './db.js';
+import { FINANCE_TYPES, formatBytes, uploadProblem } from './images.js';
 import './finance.css';
 
 const MAX_AMOUNT = 999999999999;
 const MAX_FILES = 5;
-const FILE_TYPES = 'image/jpeg,image/png,image/gif,image/webp,application/pdf';
 const incomeCategories = ['Gaji', 'Bonus', 'Usaha', 'Hadiah', 'Lainnya'];
 const expenseCategories = ['Makan & Dapur', 'Belanja Bulanan', 'Listrik & Air', 'Internet & Pulsa', 'Transportasi', 'Kesehatan', 'Keluarga', 'Cicilan', 'Hiburan', 'Tabungan', 'Lainnya'];
 
@@ -17,7 +18,6 @@ const monthLabel = key => new Date(`${key}-01T12:00:00`).toLocaleDateString('id-
 const sum = (list, pick = x => x.amount) => list.reduce((total, x) => total + (Number(pick(x)) || 0), 0);
 const percent = (part, whole) => whole > 0 ? Math.round(part / whole * 1000) / 10 : 0;
 const nameOf = (users, id) => users.find(u => u.id === id)?.name || 'Akun terhapus';
-const fileSize = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 const dateTime = value => new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function MoneyInput({ value, onChange, label, ...props }) {
@@ -72,9 +72,9 @@ export function BudgetPage({ finance, refresh, notify }) {
   const changeMonth = next => { if (dirty && !window.confirm('Perubahan bulan ini belum disimpan. Tetap pindah bulan?')) return; setMonth(next); };
   const save = async () => {
     setBusy(true); setError('');
-    try { await send(`/budgets/${month}`, 'PUT', draft); await refresh(); notify(`Perhitungan ${monthLabel(month)} tersimpan ♡`); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { await db.saveBudget(month, draft); await refresh(); notify(`Perhitungan ${monthLabel(month)} tersimpan ♡`); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const remove = async () => { await api(`/budgets/${month}`, { method: 'DELETE' }); setDeleting(false); await refresh(); notify(`Perhitungan ${monthLabel(month)} dihapus.`); };
+  const remove = async () => { await db.deleteBudget(month); setDeleting(false); await refresh(); notify(`Perhitungan ${monthLabel(month)} dihapus.`); };
 
   const setIncome = (id, patch) => setDraft(d => ({ ...d, incomes: d.incomes.map(i => i.id === id ? { ...i, ...patch } : i) }));
   const setAllocation = (id, patch) => setDraft(d => ({ ...d, allocations: d.allocations.map(a => a.id === id ? { ...a, ...(typeof patch === 'function' ? patch(a) : patch) } : a) }));
@@ -174,11 +174,11 @@ export function LedgerPage({ finance, refresh, notify, me }) {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const inScope = transactions.filter(t => (allMonths || t.date.startsWith(month)) && (person === 'all' || t.user_id === Number(person)));
+  const inScope = transactions.filter(t => (allMonths || t.date.startsWith(month)) && (person === 'all' || t.user_id === person));
   const visible = inScope.filter(t => (type === 'all' || t.type === type) && `${t.title} ${t.category} ${t.notes}`.toLowerCase().includes(search.toLowerCase()));
   const income = sum(inScope.filter(t => t.type === 'income'));
   const expense = sum(inScope.filter(t => t.type === 'expense'));
-  const remove = async () => { await api(`/transactions/${deleting.id}`, { method: 'DELETE' }); setDeleting(null); await refresh(); notify('Catatan keuangan dihapus.'); };
+  const remove = async () => { await db.deleteTransaction(deleting); setDeleting(null); await refresh(); notify('Catatan keuangan dihapus.'); };
   const saved = async created => { setEditing(null); await refresh(); notify(created ? 'Catatan baru tersimpan ♡' : 'Catatan diperbarui.'); };
 
   return <><PageHeading eyebrow="EVERY RUPIAH, OUT IN THE OPEN" title={<>Keuangan <em>kita.</em></>} description="Pemasukan dan pengeluaran, lengkap dengan bukti dan siapa yang mencatat. Terbuka untuk kita berdua." />
@@ -191,7 +191,7 @@ export function LedgerPage({ finance, refresh, notify, me }) {
       <div className="fin-stats">
         <Stat icon={ArrowDownLeft} label="Pemasukan" value={rupiah(income)} tone="good" />
         <Stat icon={ArrowUpRight} label="Pengeluaran" value={rupiah(expense)} tone="danger" />
-        <Stat icon={Wallet} label="Selisih" value={`${income - expense < 0 ? '−' : ''}${rupiah(Math.abs(income - expense))}`} tone={income - expense < 0 ? 'danger' : ''} note={person === 'all' ? 'Dari catatan kita berdua' : `Dicatat oleh ${nameOf(users, Number(person))}`} />
+        <Stat icon={Wallet} label="Selisih" value={`${income - expense < 0 ? '−' : ''}${rupiah(Math.abs(income - expense))}`} tone={income - expense < 0 ? 'danger' : ''} note={person === 'all' ? 'Dari catatan kita berdua' : `Dicatat oleh ${nameOf(users, person)}`} />
       </div>
       <div className="ledger-filters">
         <div className="filter-tabs">{[['all', 'Semua'], ['income', 'Pemasukan'], ['expense', 'Pengeluaran']].map(([value, label]) => <button key={value} className={`filter-tab ${type === value ? 'selected' : ''}`} onClick={() => setType(value)}>{label}</button>)}</div>
@@ -232,20 +232,17 @@ function TransactionDialog({ item, users, me, onClose, onSaved }) {
     const picked = [...list];
     setError('');
     if (kept.length + files.length + picked.length > MAX_FILES) return setError(`Maksimal ${MAX_FILES} file untuk satu catatan.`);
-    if (picked.some(f => f.size > 10 * 1024 * 1024)) return setError('Setiap file maksimal 10 MB.');
-    if (picked.some(f => !FILE_TYPES.split(',').includes(f.type))) return setError('File harus berupa foto (JPG, PNG, GIF, WebP) atau PDF.');
+    const problem = picked.map(f => uploadProblem(f, FINANCE_TYPES)).find(Boolean);
+    if (problem) { if (input.current) input.current.value = ''; return setError(problem); }
     setFiles(old => [...old, ...picked]);
     if (input.current) input.current.value = '';
   };
   const submit = async e => {
     e.preventDefault();
     if (amount < 1) return setError('Isi jumlah uangnya dulu, ya.');
-    const form = new FormData(e.currentTarget);
-    form.set('type', type); form.set('amount', amount);
-    files.forEach(f => form.append('files[]', f));
-    kept.forEach(f => form.append('keep[]', f.id));
+    const values = { ...Object.fromEntries(new FormData(e.currentTarget)), type, amount };
     setBusy(true); setError('');
-    try { await api(item ? `/transactions/${item.id}` : '/transactions', { method: 'POST', body: form }); await onSaved(!item); } catch (e) { setError(e.message); setBusy(false); }
+    try { await db.saveTransaction(item, values, files, kept.map(f => f.id)); await onSaved(!item); } catch (e) { setError(e.message); setBusy(false); }
   };
   return <Dialog title={item ? 'Ubah catatan keuangan' : 'Catat transaksi'} onClose={() => !busy && onClose()} className="editor-dialog fin-dialog">
     <p className="eyebrow">KEEPING IT TRANSPARENT</p>
@@ -259,11 +256,11 @@ function TransactionDialog({ item, users, me, onClose, onSaved }) {
         <label>Kategori<input name="category" required maxLength={60} list="fin-categories" defaultValue={item?.category || ''} placeholder="Pilih atau ketik sendiri" /><datalist id="fin-categories">{(type === 'income' ? incomeCategories : expenseCategories).map(c => <option key={c} value={c} />)}</datalist></label>
         <label>Catatan<textarea name="notes" rows={3} maxLength={3000} defaultValue={item?.notes || ''} placeholder="Opsional: detail kecil yang perlu diingat" /></label>
         <div className="upload-section"><label>Bukti & dokumen <span className="input-note">({kept.length + files.length}/{MAX_FILES})</span></label>
-          <input ref={input} className="sr-only" type="file" multiple accept={FILE_TYPES} tabIndex={-1} onChange={e => addFiles(e.target.files)} />
-          <button type="button" className={`upload-zone ${dragging ? 'dragging' : ''}`} onClick={() => input.current.click()} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}><UploadCloud size={26} strokeWidth={1.3} /><strong>Klik atau taruh struk, foto, atau PDF di sini</strong><span>JPG, PNG, GIF, WebP, PDF · maks. 10 MB/file</span></button>
+          <input ref={input} className="sr-only" type="file" multiple accept={FINANCE_TYPES.join(',')} tabIndex={-1} onChange={e => addFiles(e.target.files)} />
+          <button type="button" className={`upload-zone ${dragging ? 'dragging' : ''}`} onClick={() => input.current.click()} onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}><UploadCloud size={26} strokeWidth={1.3} /><strong>Klik atau taruh struk, foto, atau PDF di sini</strong><span>Foto otomatis diperkecil ke 500 KB · PDF maks. 500 KB</span></button>
           {(kept.length > 0 || files.length > 0) && <ul className="fin-file-list">
             {kept.map(f => <li key={f.id}><Paperclip size={13} /><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a><small>diunggah {nameOf(users, f.user_id)}</small><button type="button" className="icon-button" aria-label={`Lepas ${f.name}`} onClick={() => setKept(old => old.filter(x => x.id !== f.id))}><X size={13} /></button></li>)}
-            {files.map((f, i) => <li key={`${f.name}-${i}`} className="new"><Paperclip size={13} /><span>{f.name}</span><small>{fileSize(f.size)} · akan diunggah {me?.name || 'kamu'}</small><button type="button" className="icon-button" aria-label={`Batal unggah ${f.name}`} onClick={() => setFiles(old => old.filter((_, n) => n !== i))}><X size={13} /></button></li>)}
+            {files.map((f, i) => <li key={`${f.name}-${i}`} className="new"><Paperclip size={13} /><span>{f.name}</span><small>{formatBytes(f.size)} · akan diunggah {me?.name || 'kamu'}</small><button type="button" className="icon-button" aria-label={`Batal unggah ${f.name}`} onClick={() => setFiles(old => old.filter((_, n) => n !== i))}><X size={13} /></button></li>)}
           </ul>}
         </div>
       </fieldset>
@@ -281,7 +278,7 @@ export function AccountPanel({ finance, me, refresh, notify, onProfile }) {
   return <div className="account-panel">
     <div className="settings-form">
       <div><h2>Dua akun, satu rumah.</h2><p>Masing-masing masuk dengan akunnya sendiri. Semua kenangan, perhitungan, dan catatan keuangan bisa dilihat dan diubah oleh kalian berdua, dan setiap catatan menyimpan siapa yang membuatnya.</p></div>
-      <div className="account-cards">{users.map(u => <div key={u.id} className={u.id === me?.id ? 'me' : ''}><span className="round-icon"><UserRound size={20} /></span><strong>{u.name}</strong><small>@{u.username}{u.id === me?.id ? ' · kamu' : ''}</small></div>)}{users.length < 2 && <div className="empty"><Users size={20} /><small>Akun pasangan belum dibuat</small></div>}</div>
+      <div className="account-cards">{users.map(u => <div key={u.id} className={u.id === me?.id ? 'me' : ''}><span className="round-icon"><UserRound size={20} /></span><strong>{u.name}</strong><small>{u.email}{u.id === me?.id ? ' · kamu' : ''}</small></div>)}{users.length < 2 && <div className="empty"><Users size={20} /><small>Akun pasangan belum dibuat</small></div>}</div>
     </div>
     {users.length < 2 && <PartnerForm onSaved={async user => { await refresh(); notify(`Akun untuk ${user.name} sudah dibuat ♡`); }} />}
     <ProfileForm me={me} onSaved={async user => { onProfile(user); await refresh(); notify('Akunmu sudah diperbarui.'); }} />
@@ -295,18 +292,18 @@ function useFormSubmit(handler) {
   return { busy, error, submit };
 }
 function PartnerForm({ onSaved }) {
-  const { busy, error, submit } = useFormSubmit(async (values, form) => { const user = await send('/accounts', 'POST', values); form.reset(); await onSaved(user); });
-  return <form className="settings-form" onSubmit={submit}><div><h2>Buat akun pasangan.</h2><p>Berikan nama pengguna dan kata sandi ini ke pasanganmu. Ia bisa menggantinya sendiri setelah masuk.</p></div>
+  const { busy, error, submit } = useFormSubmit(async (values, form) => { const user = await db.createPartner(values); form.reset(); await onSaved(user); });
+  return <form className="settings-form" onSubmit={submit}><div><h2>Buat akun pasangan.</h2><p>Berikan email dan kata sandi ini ke pasanganmu. Ia bisa mengganti kata sandinya sendiri setelah masuk.</p></div>
     <label>Nama panggilan<input name="name" required maxLength={80} placeholder="Misalnya Febi" /></label>
-    <div className="form-grid"><label>Nama pengguna<input name="username" required minLength={3} maxLength={80} autoComplete="off" /></label><label>Kata sandi awal<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" placeholder="Minimal 8 karakter" /></label></div>
+    <div className="form-grid"><label>Email pasangan<input name="email" type="email" required maxLength={254} autoComplete="off" /></label><label>Kata sandi awal<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" placeholder="Minimal 8 karakter" /></label></div>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="button" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <Plus size={16} />}Buat akun pasangan</button></form>;
 }
 function ProfileForm({ me, onSaved }) {
-  const { busy, error, submit } = useFormSubmit(async (values, form) => { const user = await send('/account', 'PUT', values); form.querySelectorAll('input[type=password]').forEach(i => { i.value = ''; }); await onSaved(user); });
+  const { busy, error, submit } = useFormSubmit(async (values, form) => { const user = await db.updateAccount(me, values); form.querySelectorAll('input[type=password]').forEach(i => { i.value = ''; }); await onSaved(user); });
   if (!me) return null;
   return <form className="settings-form" onSubmit={submit} key={me.id}><div><h2>Akunmu.</h2><p>Kosongkan kata sandi baru jika tidak ingin menggantinya.</p></div>
-    <div className="form-grid"><label>Nama panggilan<input name="name" required maxLength={80} defaultValue={me.name} /></label><label>Nama pengguna<input name="username" required minLength={3} maxLength={80} defaultValue={me.username} autoComplete="username" /></label></div>
+    <div className="form-grid"><label>Nama panggilan<input name="name" required maxLength={80} defaultValue={me.name} /></label><label>Email<input value={me.email} readOnly autoComplete="email" /><span className="input-note">Email dipakai untuk masuk dan tidak diubah dari sini.</span></label></div>
     <div className="form-grid"><label>Kata sandi lama<input name="current_password" type="password" maxLength={128} autoComplete="current-password" /></label><label>Kata sandi baru<input name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" placeholder="Minimal 8 karakter" /></label></div>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="button" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <Check size={16} />}Simpan akun</button></form>;

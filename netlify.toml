@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Halaman memakai hash routing (#/keuangan), jadi semua alamat cukup diarahkan ke index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
