@@ -29,10 +29,22 @@
 .fin-bar > span.rest { background: repeating-linear-gradient(-45deg, #e4e2d5 0 4px, #efeee5 4px 8px); }
 
 .budget-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.budget-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 .fin-card { background: #fffdf6; border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
 .fin-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
 .fin-card-head h2 { font-size: 25px; margin: 0; letter-spacing: -.5px; }
 .fin-card-head > span { font-size: 13px; font-weight: 600; color: var(--burgundy); white-space: nowrap; }
+.fin-card-head > span.danger { color: var(--danger); }
+.target-box .money-input { width: 150px; }
+.money-input.is-sum { background: #f4f3ea; border-style: dashed; }
+.money-input.is-sum > output { width: 100%; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; color: #414936; padding: 10px 11px 10px 6px; }
+.projection-list { list-style: none; margin: -6px 0 18px; padding: 0; }
+.projection-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed #e6e3d7; font-size: 12px; color: #85887a; }
+.projection-list strong { font-variant-numeric: tabular-nums; color: var(--good); font-weight: 600; }
+.target-box { background: #f6f5ec; border-radius: 7px; padding: 14px 12px 8px; }
+.target-box h3 { font: 500 18px var(--serif); margin: 0 0 10px; color: #444a3a; }
+.target-result { font-size: 11px; color: #8f917d; margin: 2px 0 6px; line-height: 1.6; }
+.target-result strong { color: var(--good); font-weight: 600; }
 .fin-hint { font-size: 10px; color: #9fa08d; line-height: 1.7; margin-bottom: 16px; }
 
 .budget-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -144,6 +156,7 @@
   .budget-row .row-name { flex-basis: calc(100% - 37px); font-size: 16px; }
   .budget-row input { font-size: 16px; }
   .money-input, .budget-row.sub .money-input { width: auto; flex: 1; margin-left: 0; }
+  .target-box .budget-row.sub .row-name { flex-basis: 100%; }
   .allocation > .budget-row:first-child .money-input { margin-left: 17px; }
   .allocation-items { margin-left: 0; padding: 10px 8px 4px; }
   .budget-row.sub .row-name { flex-basis: calc(100% - 37px); }

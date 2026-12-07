@@ -110,10 +110,12 @@ create index if not exists schedules_date_idx on public.schedules (date);
 /* Rumah tangga dan keuangan (hanya untuk kalian berdua)               */
 /* ------------------------------------------------------------------ */
 
-create table if not exists public.budget_plans (
-  month text primary key check (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+-- Satu perhitungan rumah tangga untuk berdua: pemasukan dan perkiraan pengeluaran per bulan.
+create table if not exists public.household_plan (
+  id int primary key default 1 check (id = 1),
   incomes jsonb not null default '[]' check (jsonb_typeof(incomes) = 'array' and jsonb_array_length(incomes) <= 20),
-  allocations jsonb not null default '[]' check (jsonb_typeof(allocations) = 'array' and jsonb_array_length(allocations) <= 40),
+  expenses jsonb not null default '[]' check (jsonb_typeof(expenses) = 'array' and jsonb_array_length(expenses) <= 40),
+  target jsonb not null default '{}' check (jsonb_typeof(target) = 'object'),
   updated_by uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -144,6 +146,9 @@ begin
   new.updated_at = now();
   return new;
 end $$;
+
+-- Tabel perhitungan per bulan yang lama, kosong dan diganti household_plan.
+drop table if exists public.budget_plans;
 
 create or replace function public.stamp_budget() returns trigger language plpgsql as $$
 begin
@@ -176,8 +181,8 @@ drop trigger if exists touch_memories on public.memories;
 create trigger touch_memories before update on public.memories for each row execute function public.touch_updated_at();
 drop trigger if exists touch_schedules on public.schedules;
 create trigger touch_schedules before update on public.schedules for each row execute function public.touch_updated_at();
-drop trigger if exists stamp_budget on public.budget_plans;
-create trigger stamp_budget before insert or update on public.budget_plans for each row execute function public.stamp_budget();
+drop trigger if exists stamp_household_plan on public.household_plan;
+create trigger stamp_household_plan before insert or update on public.household_plan for each row execute function public.stamp_budget();
 drop trigger if exists stamp_transaction on public.transactions;
 create trigger stamp_transaction before insert or update on public.transactions for each row execute function public.stamp_transaction();
 
@@ -190,13 +195,13 @@ alter table public.partner_invite enable row level security;
 alter table public.settings enable row level security;
 alter table public.memories enable row level security;
 alter table public.schedules enable row level security;
-alter table public.budget_plans enable row level security;
+alter table public.household_plan enable row level security;
 alter table public.transactions enable row level security;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.settings, public.memories, public.schedules to anon;
 grant select, insert, update, delete on public.settings, public.memories, public.schedules,
-  public.budget_plans, public.transactions, public.partner_invite to authenticated;
+  public.household_plan, public.transactions, public.partner_invite to authenticated;
 grant select, update on public.profiles to authenticated;
 
 drop policy if exists "public reads settings" on public.settings;
@@ -214,8 +219,8 @@ create policy "public reads schedules" on public.schedules for select to anon, a
 drop policy if exists "couple manages schedules" on public.schedules;
 create policy "couple manages schedules" on public.schedules for all to authenticated using (true) with check (true);
 
-drop policy if exists "couple manages budgets" on public.budget_plans;
-create policy "couple manages budgets" on public.budget_plans for all to authenticated using (true) with check (true);
+drop policy if exists "couple manages household plan" on public.household_plan;
+create policy "couple manages household plan" on public.household_plan for all to authenticated using (true) with check (true);
 
 drop policy if exists "couple manages transactions" on public.transactions;
 create policy "couple manages transactions" on public.transactions for all to authenticated using (true) with check (true);

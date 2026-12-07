@@ -112,9 +112,9 @@ export async function deleteRecord(collection, item) {
 /* ---------- Household budget and finance ---------- */
 
 export async function loadFinance() {
-  const [users, budgets, transactions] = await Promise.all([
+  const [users, plan, transactions] = await Promise.all([
     supabase.from('profiles').select('id, name, email').order('created_at'),
-    supabase.from('budget_plans').select('*').order('month'),
+    supabase.from('household_plan').select('*').eq('id', 1).maybeSingle(),
     supabase.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
   ]);
   const rows = check(transactions);
@@ -124,13 +124,13 @@ export async function loadFinance() {
   const links = new Map(signed.map(s => [s.path, s.signedUrl]));
   return {
     users: check(users),
-    budgets: check(budgets),
+    plan: check(plan),
     transactions: rows.map(t => ({ ...t, files: t.attachments.map(a => ({ ...a, url: links.get(a.path) })) })),
   };
 }
 
-export const saveBudget = async (month, plan) => check(await supabase.from('budget_plans').upsert({ month, incomes: plan.incomes, allocations: plan.allocations }).select().single());
-export const deleteBudget = async month => check(await supabase.from('budget_plans').delete().eq('month', month));
+export const savePlan = async plan => check(await supabase.from('household_plan').upsert({ id: 1, incomes: plan.incomes, expenses: plan.expenses, target: plan.target }).select().single());
+export const deletePlan = async () => check(await supabase.from('household_plan').delete().eq('id', 1));
 
 export async function saveTransaction(item, values, newFiles, keptIds) {
   const uploaded = [];

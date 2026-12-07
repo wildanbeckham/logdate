@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Heart, Image as ImageIcon, LoaderCircle, Paperclip, Pencil, PiggyBank, Plus, ReceiptText, Search, Trash2, UploadCloud, UserRound, Users, Wallet, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Heart, Image as ImageIcon, LoaderCircle, Paperclip, Pencil, PiggyBank, Plus, ReceiptText, Search, Trash2, UploadCloud, UserRound, Users, Wallet, X } from 'lucide-react';
 import { Dialog, EmptyState, PageHeading, formatDate, today } from './lib.jsx';
 import * as db from './db.js';
 import { FINANCE_TYPES, formatBytes, uploadProblem } from './images.js';
@@ -42,123 +42,144 @@ function ConfirmDelete({ title, text, onCancel, onConfirm }) {
 
 /* ================= Perhitungan rumah tangga ================= */
 
+// One plan for every month: regular income minus estimated spending is what we can save each month.
 const freshPlan = users => ({
   incomes: (users.length ? users : [{ id: null, name: 'pasangan' }]).map(u => ({ id: uid(), label: `Gaji ${u.name}`, amount: 0, user_id: u.id })),
-  allocations: [
+  expenses: [
     ...users.map(u => ({ id: uid(), name: `Untuk keluarga ${u.name}`, amount: 0, items: [] })),
     { id: uid(), name: 'Uang bulanan', amount: 0, items: [{ id: uid(), name: 'Makan & dapur', amount: 0 }, { id: uid(), name: 'Listrik & air', amount: 0 }, { id: uid(), name: 'Transportasi', amount: 0 }] },
-    { id: uid(), name: 'Tabungan', amount: 0, items: [] },
+    { id: uid(), name: 'Tagihan & cicilan', amount: 0, items: [] },
   ],
+  target: { name: '', amount: 0 },
 });
-const copyPlan = plan => ({
-  incomes: plan.incomes.map(i => ({ ...i, id: uid() })),
-  allocations: plan.allocations.map(a => ({ ...a, id: uid(), items: a.items.map(i => ({ ...i, id: uid() })) })),
-});
+// A group with sub-items costs exactly what its sub-items add up to.
+const groupTotal = group => group.items.length ? sum(group.items) : Number(group.amount) || 0;
+const fromSaved = plan => plan ? { incomes: plan.incomes, expenses: plan.expenses, target: { name: plan.target?.name || '', amount: plan.target?.amount || 0 } } : null;
 const samePlan = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const PROJECTIONS = [[3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun'], [24, '2 tahun'], [60, '5 tahun']];
+const monthsFromNow = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); };
+const duration = n => n < 12 ? `${n} bulan` : `${Math.floor(n / 12)} tahun${n % 12 ? ` ${n % 12} bulan` : ''}`;
 
 export function BudgetPage({ finance, refresh, notify }) {
-  const { users, budgets } = finance;
-  const [month, setMonth] = useState(currentMonth);
-  const saved = budgets.find(b => b.month === month);
-  const savedDraft = useMemo(() => saved && { incomes: saved.incomes, allocations: saved.allocations }, [saved]);
-  const [draft, setDraft] = useState(savedDraft || null);
+  const { users, plan } = finance;
+  const savedKey = JSON.stringify(fromSaved(plan));
+  const savedDraft = useMemo(() => JSON.parse(savedKey), [savedKey]);
+  const [draft, setDraft] = useState(savedDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => { setDraft(savedDraft || null); setError(''); }, [month, savedDraft]);
+  useEffect(() => { setDraft(savedDraft); setError(''); }, [savedDraft]);
   const dirty = draft && !samePlan(draft, savedDraft);
-  const previous = [...budgets].reverse().find(b => b.month < month);
 
-  const changeMonth = next => { if (dirty && !window.confirm('Perubahan bulan ini belum disimpan. Tetap pindah bulan?')) return; setMonth(next); };
   const save = async () => {
     setBusy(true); setError('');
-    try { await db.saveBudget(month, draft); await refresh(); notify(`Perhitungan ${monthLabel(month)} tersimpan ♡`); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { await db.savePlan({ ...draft, expenses: draft.expenses.map(g => ({ ...g, amount: groupTotal(g) })) }); await refresh(); notify('Perhitungan rumah tangga tersimpan ♡'); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const remove = async () => { await db.deleteBudget(month); setDeleting(false); await refresh(); notify(`Perhitungan ${monthLabel(month)} dihapus.`); };
+  const remove = async () => { await db.deletePlan(); setDeleting(false); await refresh(); notify('Perhitungan rumah tangga dihapus.'); };
 
   const setIncome = (id, patch) => setDraft(d => ({ ...d, incomes: d.incomes.map(i => i.id === id ? { ...i, ...patch } : i) }));
-  const setAllocation = (id, patch) => setDraft(d => ({ ...d, allocations: d.allocations.map(a => a.id === id ? { ...a, ...(typeof patch === 'function' ? patch(a) : patch) } : a) }));
+  const setExpense = (id, patch) => setDraft(d => ({ ...d, expenses: d.expenses.map(g => g.id === id ? { ...g, ...(typeof patch === 'function' ? patch(g) : patch) } : g) }));
+  const setTarget = patch => setDraft(d => ({ ...d, target: { ...d.target, ...patch } }));
 
-  const heading = <PageHeading eyebrow="TWO INCOMES, ONE HOME" title={<>Perhitungan <em>rumah tangga.</em></>} description="Gaji kita berdua dijumlah, lalu dibagi dengan sadar: untuk keluarga, uang bulanan, dan masa depan." />;
+  const heading = <PageHeading eyebrow="TWO INCOMES, ONE HOME" title={<>Perhitungan <em>rumah tangga.</em></>} description="Gaji kita berdua dalam sebulan, dikurangi perkiraan pengeluaran rutin. Sisanya yang bisa kita tabung tiap bulan." />;
   if (!draft) return <>{heading}<section className="section-container fin-section">
-    <div className="fin-toolbar"><MonthSwitcher month={month} onChange={changeMonth} /></div>
-    <div className="fin-start"><span className="round-icon"><PiggyBank size={26} strokeWidth={1.3} /></span><h2>Belum ada perhitungan untuk <em>{monthLabel(month)}.</em></h2><p>Mulai dari gaji masing-masing, lalu bagi ke pos-pos yang kita sepakati.</p>
-      <div className="fin-start-actions">{previous && <button className="button" onClick={() => setDraft(copyPlan(previous))}><Copy size={15} />Salin dari {monthLabel(previous.month)}</button>}<button className={previous ? 'button button-outline' : 'button'} onClick={() => setDraft(freshPlan(users))}><Plus size={15} />Mulai dari awal</button></div>
+    <div className="fin-start"><span className="round-icon"><PiggyBank size={26} strokeWidth={1.3} /></span><h2>Berapa yang bisa kita <em>tabung?</em></h2><p>Isi gaji masing-masing dan perkiraan pengeluaran sebulan. Sisanya langsung terhitung, lengkap dengan perkiraan tabungan beberapa bulan ke depan.</p>
+      <div className="fin-start-actions"><button className="button" onClick={() => setDraft(freshPlan(users))}><Plus size={15} />Mulai menghitung</button></div>
     </div>
   </section></>;
 
   const totalIncome = sum(draft.incomes);
-  const totalAllocated = sum(draft.allocations);
-  const remaining = totalIncome - totalAllocated;
+  const totalExpense = sum(draft.expenses, groupTotal);
+  const left = totalIncome - totalExpense;
+  const target = Number(draft.target.amount) || 0;
+  const monthsToTarget = left > 0 && target > 0 ? Math.ceil(target / left) : 0;
   return <>{heading}<section className="section-container fin-section">
-    <div className="fin-toolbar"><MonthSwitcher month={month} onChange={changeMonth} />{saved && <p className="fin-meta">Terakhir disimpan oleh <strong>{nameOf(users, saved.updated_by)}</strong> · {dateTime(saved.updated_at)}</p>}</div>
+    {plan && <div className="fin-toolbar"><p className="fin-meta">Terakhir disimpan oleh <strong>{nameOf(users, plan.updated_by)}</strong> · {dateTime(plan.updated_at)}</p></div>}
     <div className="fin-stats">
-      <Stat icon={Users} label="Total gaji bersama" value={rupiah(totalIncome)} note={draft.incomes.length > 1 ? draft.incomes.map(i => `${i.label || 'Tanpa nama'} ${percent(i.amount, totalIncome)}%`).join(' · ') : null} />
-      <Stat icon={Wallet} label="Sudah dibagi" value={rupiah(totalAllocated)} note={`${percent(totalAllocated, totalIncome)}% dari total gaji`} />
-      <Stat icon={PiggyBank} label={remaining < 0 ? 'Kelebihan pembagian' : 'Sisa belum dibagi'} value={rupiah(Math.abs(remaining))} tone={remaining < 0 ? 'danger' : remaining === 0 && totalIncome > 0 ? 'good' : ''} note={remaining < 0 ? 'Pembagian melebihi total gaji' : remaining === 0 && totalIncome > 0 ? 'Semua gaji sudah punya tujuan' : null} />
+      <Stat icon={Users} label="Pemasukan per bulan" value={rupiah(totalIncome)} note={draft.incomes.length > 1 && totalIncome > 0 ? draft.incomes.map(i => `${i.label || 'Tanpa nama'} ${percent(i.amount, totalIncome)}%`).join(' · ') : null} />
+      <Stat icon={Wallet} label="Perkiraan pengeluaran per bulan" value={rupiah(totalExpense)} note={totalIncome > 0 ? `${percent(totalExpense, totalIncome)}% dari pemasukan` : null} />
+      <Stat icon={PiggyBank} label={left < 0 ? 'Kurang per bulan' : 'Bisa ditabung per bulan'} value={rupiah(Math.abs(left))} tone={left < 0 ? 'danger' : left > 0 ? 'good' : ''} note={left < 0 ? 'Pengeluaran lebih besar dari pemasukan' : totalIncome > 0 ? `${percent(left, totalIncome)}% dari pemasukan` : null} />
     </div>
-    {totalIncome > 0 && <div className="fin-bar" aria-hidden="true">{draft.allocations.filter(a => a.amount > 0).map((a, i) => <span key={a.id} style={{ flexGrow: a.amount, '--tone': i % 6 }} title={`${a.name}: ${rupiah(a.amount)}`} />)}{remaining > 0 && <span className="rest" style={{ flexGrow: remaining }} />}</div>}
+    {totalIncome > 0 && <div className="fin-bar" aria-hidden="true">{draft.expenses.filter(g => groupTotal(g) > 0).map((g, i) => <span key={g.id} style={{ flexGrow: groupTotal(g), '--tone': i % 6 }} title={`${g.name}: ${rupiah(groupTotal(g))}`} />)}{left > 0 && <span className="rest" style={{ flexGrow: left }} title={`Bisa ditabung: ${rupiah(left)}`} />}</div>}
 
     <div className="budget-grid">
-      <div className="fin-card">
-        <div className="fin-card-head"><h2>Pemasukan</h2><span>{rupiah(totalIncome)}</span></div>
-        <p className="fin-hint">Gaji masing-masing. Tambahkan pemasukan lain jika ada.</p>
-        {draft.incomes.map(income => <div className="budget-row" key={income.id}>
-          <input className="row-name" value={income.label} maxLength={80} placeholder="Nama pemasukan" aria-label="Nama pemasukan" onChange={e => setIncome(income.id, { label: e.target.value })} />
-          <MoneyInput value={income.amount} label={`Jumlah ${income.label}`} onChange={amount => setIncome(income.id, { amount })} />
-          <button className="icon-button delete-button" aria-label={`Hapus ${income.label}`} onClick={() => setDraft(d => ({ ...d, incomes: d.incomes.filter(i => i.id !== income.id) }))}><X size={15} /></button>
-        </div>)}
-        <button className="text-button add-row" onClick={() => setDraft(d => ({ ...d, incomes: [...d.incomes, { id: uid(), label: '', amount: 0, user_id: null }] }))}><Plus size={15} />Tambah pemasukan</button>
+      <div className="budget-stack">
+        <div className="fin-card">
+          <div className="fin-card-head"><h2>Pemasukan</h2><span>{rupiah(totalIncome)}</span></div>
+          <p className="fin-hint">Gaji masing-masing dalam sebulan. Tambahkan pemasukan rutin lain jika ada.</p>
+          {draft.incomes.map(income => <div className="budget-row" key={income.id}>
+            <input className="row-name" value={income.label} maxLength={80} placeholder="Nama pemasukan" aria-label="Nama pemasukan" onChange={e => setIncome(income.id, { label: e.target.value })} />
+            <MoneyInput value={income.amount} label={`Jumlah ${income.label}`} onChange={amount => setIncome(income.id, { amount })} />
+            <button className="icon-button delete-button" aria-label={`Hapus ${income.label}`} onClick={() => setDraft(d => ({ ...d, incomes: d.incomes.filter(i => i.id !== income.id) }))}><X size={15} /></button>
+          </div>)}
+          <button className="text-button add-row" onClick={() => setDraft(d => ({ ...d, incomes: [...d.incomes, { id: uid(), label: '', amount: 0, user_id: null }] }))}><Plus size={15} />Tambah pemasukan</button>
+        </div>
+
+        <div className="fin-card">
+          <div className="fin-card-head"><h2>Tabungan</h2><span className={left < 0 ? 'danger' : ''}>{left < 0 ? `−${rupiah(-left)}` : rupiah(left)} / bulan</span></div>
+          {left > 0 ? <>
+            <p className="fin-hint">Kalau sisa ini ditabung rutin setiap bulan:</p>
+            <ul className="projection-list">{PROJECTIONS.map(([n, label]) => <li key={n}><span>{label}</span><strong>{rupiah(left * n)}</strong></li>)}</ul>
+          </> : <p className="fin-hint">{totalIncome > 0 ? 'Belum ada sisa untuk ditabung. Coba kurangi perkiraan pengeluaran.' : 'Isi pemasukan dan pengeluaran dulu.'}</p>}
+          <div className="target-box">
+            <h3>Target tabungan</h3>
+            <div className="budget-row sub">
+              <input className="row-name" value={draft.target.name} maxLength={80} placeholder="Misalnya dana darurat, DP rumah" aria-label="Nama target tabungan" onChange={e => setTarget({ name: e.target.value })} />
+              <MoneyInput value={target} label="Jumlah target tabungan" onChange={amount => setTarget({ amount })} />
+            </div>
+            {target > 0 && <p className="target-result">{monthsToTarget
+              ? <>{draft.target.name || 'Target'} tercapai dalam <strong>{duration(monthsToTarget)}</strong>, sekitar {monthsFromNow(monthsToTarget)}.</>
+              : 'Target belum bisa tercapai karena belum ada sisa per bulan.'}</p>}
+          </div>
+        </div>
       </div>
 
       <div className="fin-card">
-        <div className="fin-card-head"><h2>Pembagian per bulan</h2><span>{rupiah(totalAllocated)}</span></div>
-        <p className="fin-hint">Isi jumlah tiap pos. Pos seperti uang bulanan bisa dipecah lagi ke rincian.</p>
-        {draft.allocations.map((allocation, index) => <AllocationBlock key={allocation.id} allocation={allocation} index={index} totalIncome={totalIncome} onChange={patch => setAllocation(allocation.id, patch)} onRemove={() => setDraft(d => ({ ...d, allocations: d.allocations.filter(a => a.id !== allocation.id) }))} />)}
-        <button className="text-button add-row" onClick={() => setDraft(d => ({ ...d, allocations: [...d.allocations, { id: uid(), name: '', amount: 0, items: [] }] }))}><Plus size={15} />Tambah pos pembagian</button>
+        <div className="fin-card-head"><h2>Pengeluaran per bulan</h2><span>{rupiah(totalExpense)}</span></div>
+        <p className="fin-hint">Perkiraan pengeluaran rutin sebulan. Pos seperti uang bulanan bisa dipecah ke rincian, dan jumlahnya otomatis dari total rincian.</p>
+        {draft.expenses.map((group, index) => <ExpenseGroup key={group.id} group={group} index={index} totalIncome={totalIncome} onChange={patch => setExpense(group.id, patch)} onRemove={() => setDraft(d => ({ ...d, expenses: d.expenses.filter(g => g.id !== group.id) }))} />)}
+        <button className="text-button add-row" onClick={() => setDraft(d => ({ ...d, expenses: [...d.expenses, { id: uid(), name: '', amount: 0, items: [] }] }))}><Plus size={15} />Tambah pos pengeluaran</button>
       </div>
     </div>
 
     {error && <p className="form-error" role="alert">{error}</p>}
     <div className={`fin-savebar ${dirty ? 'is-dirty' : ''}`}>
-      <span>{dirty ? 'Ada perubahan yang belum disimpan.' : saved ? 'Semua perubahan sudah tersimpan.' : ''}</span>
+      <span>{dirty ? 'Ada perubahan yang belum disimpan.' : plan ? 'Semua perubahan sudah tersimpan.' : ''}</span>
       <div>
-        {saved && !dirty && <button className="text-button danger" onClick={() => setDeleting(true)}><Trash2 size={14} />Hapus bulan ini</button>}
-        {dirty && <button className="button button-outline button-small" disabled={busy} onClick={() => setDraft(savedDraft || null)}>Batalkan</button>}
+        {plan && !dirty && <button className="text-button danger" onClick={() => setDeleting(true)}><Trash2 size={14} />Hapus perhitungan</button>}
+        {dirty && <button className="button button-outline button-small" disabled={busy} onClick={() => setDraft(savedDraft)}>Batalkan</button>}
         <button className="button button-small" disabled={busy || !dirty} onClick={save}>{busy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}{busy ? 'Menyimpan...' : 'Simpan perhitungan'}</button>
       </div>
     </div>
-    {deleting && <ConfirmDelete title="Hapus perhitungan ini?" text={`Perhitungan ${monthLabel(month)} akan dihapus untuk kalian berdua. Bulan lain tidak berubah.`} onCancel={() => setDeleting(false)} onConfirm={remove} />}
+    {deleting && <ConfirmDelete title="Hapus perhitungan ini?" text="Perhitungan rumah tangga akan dihapus untuk kalian berdua. Catatan keuangan tidak berubah." onCancel={() => setDeleting(false)} onConfirm={remove} />}
   </section></>;
 }
 
-function AllocationBlock({ allocation, index, totalIncome, onChange, onRemove }) {
-  const [open, setOpen] = useState(allocation.items.length > 0);
-  const itemsTotal = sum(allocation.items);
-  const left = allocation.amount - itemsTotal;
-  const setItem = (id, patch) => onChange(a => ({ items: a.items.map(i => i.id === id ? { ...i, ...patch } : i) }));
+function ExpenseGroup({ group, index, totalIncome, onChange, onRemove }) {
+  const [open, setOpen] = useState(group.items.length > 0);
+  const total = groupTotal(group);
+  // Keep the stored amount equal to the sub-items, so removing the last one keeps the latest total.
+  const setItems = change => onChange(g => { const items = change(g.items); return { items, amount: items.length ? sum(items) : g.amount }; });
   return <div className="allocation" style={{ '--tone': index % 6 }}>
     <div className="budget-row">
       <span className="tone-dot" aria-hidden="true" />
-      <input className="row-name" value={allocation.name} maxLength={80} placeholder="Nama pos, misalnya Uang bulanan" aria-label="Nama pos pembagian" onChange={e => onChange({ name: e.target.value })} />
-      <MoneyInput value={allocation.amount} label={`Jumlah ${allocation.name}`} onChange={amount => onChange({ amount })} />
-      <button className="icon-button delete-button" aria-label={`Hapus ${allocation.name || 'pos ini'}`} onClick={onRemove}><X size={15} /></button>
+      <input className="row-name" value={group.name} maxLength={80} placeholder="Nama pos, misalnya Uang bulanan" aria-label="Nama pos pengeluaran" onChange={e => onChange({ name: e.target.value })} />
+      {group.items.length
+        ? <span className="money-input is-sum" title="Jumlah dari rincian"><span aria-hidden="true">Rp</span><output aria-label={`Jumlah ${group.name}`}>{total.toLocaleString('id-ID')}</output></span>
+        : <MoneyInput value={group.amount} label={`Jumlah ${group.name}`} onChange={amount => onChange({ amount })} />}
+      <button className="icon-button delete-button" aria-label={`Hapus ${group.name || 'pos ini'}`} onClick={onRemove}><X size={15} /></button>
     </div>
     <div className="allocation-meta">
-      <span>{percent(allocation.amount, totalIncome)}% dari gaji</span>
-      <button className={`text-button ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={14} />{allocation.items.length ? `${allocation.items.length} rincian` : 'Pecah ke rincian'}</button>
+      <span>{percent(total, totalIncome)}% dari pemasukan</span>
+      <button className={`text-button ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={14} />{group.items.length ? `${group.items.length} rincian` : 'Pecah ke rincian'}</button>
     </div>
     {open && <div className="allocation-items">
-      {allocation.items.map(item => <div className="budget-row sub" key={item.id}>
-        <input className="row-name" value={item.name} maxLength={80} placeholder="Nama rincian" aria-label="Nama rincian" onChange={e => setItem(item.id, { name: e.target.value })} />
-        <MoneyInput value={item.amount} label={`Jumlah ${item.name}`} onChange={amount => setItem(item.id, { amount })} />
-        <button className="icon-button delete-button" aria-label={`Hapus ${item.name || 'rincian'}`} onClick={() => onChange(a => ({ items: a.items.filter(i => i.id !== item.id) }))}><X size={14} /></button>
+      {group.items.map(item => <div className="budget-row sub" key={item.id}>
+        <input className="row-name" value={item.name} maxLength={80} placeholder="Nama rincian" aria-label="Nama rincian" onChange={e => setItems(items => items.map(i => i.id === item.id ? { ...i, name: e.target.value } : i))} />
+        <MoneyInput value={item.amount} label={`Jumlah ${item.name}`} onChange={amount => setItems(items => items.map(i => i.id === item.id ? { ...i, amount } : i))} />
+        <button className="icon-button delete-button" aria-label={`Hapus ${item.name || 'rincian'}`} onClick={() => setItems(items => items.filter(i => i.id !== item.id))}><X size={14} /></button>
       </div>)}
-      <button className="text-button add-row" onClick={() => onChange(a => ({ items: [...a.items, { id: uid(), name: '', amount: 0 }] }))}><Plus size={14} />Tambah rincian</button>
-      {allocation.items.length > 0 && <p className={`allocation-check ${left < 0 ? 'over' : left === 0 ? 'done' : ''}`}>
-        Rincian {rupiah(itemsTotal)} dari {rupiah(allocation.amount)} · {left < 0 ? `lebih ${rupiah(-left)}` : left === 0 ? 'pas' : `sisa ${rupiah(left)}`}
-        {left !== 0 && <button className="text-button" onClick={() => onChange({ amount: itemsTotal })}>Samakan dengan total rincian</button>}
-      </p>}
+      <button className="text-button add-row" onClick={() => setItems(items => [...items, { id: uid(), name: '', amount: items.length ? 0 : Number(group.amount) || 0 }])}><Plus size={14} />Tambah rincian</button>
     </div>}
   </div>;
 }

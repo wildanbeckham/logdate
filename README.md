@@ -9,7 +9,7 @@ Website kenangan romantis berbasis **React 19 + Vite 6**, dengan **Supabase** un
 - Date schedule: lokasi, tanggal, jam WIB, kategori, catatan, status selesai, dan tautan Google Calendar.
 - CMS berlogin (Ruang Kita): kenangan, jadwal, dan pengaturan "Tentang Kita".
 - **Dua akun pasangan**: akun pertama dibuat dari tombol Ruang Kita, akun kedua dari tab **Akun Kita** (maksimal 2 akun). Keduanya bisa melihat dan mengubah semua data; setiap catatan keuangan menyimpan siapa yang membuat, mengubah, dan mengunggah.
-- **Rumah Tangga** (`#/rumah-tangga`, perlu login): gaji kedua pasangan dijumlah per bulan, lalu dibagi ke pos (keluarga, uang bulanan, tabungan, dll.). Setiap pos bisa dipecah lagi ke rincian. Bulan baru bisa disalin dari bulan sebelumnya.
+- **Rumah Tangga** (`#/rumah-tangga`, perlu login): satu perhitungan untuk berdua. Gaji masing-masing per bulan dikurangi perkiraan pengeluaran rutin (keluarga, uang bulanan, tagihan, dll., bisa dipecah ke rincian). Sisanya ditampilkan sebagai yang bisa ditabung per bulan, beserta perkiraan tabungan 3 bulan sampai 5 tahun dan lama waktu mencapai target tabungan.
 - **Keuangan** (`#/keuangan`, perlu login): pemasukan/pengeluaran per bulan, filter jenis dan orang, lampiran struk (foto atau PDF, maks. 5 file) beserta nama pengunggah. Struk disimpan di bucket privat dan dibuka lewat tautan sementara.
 - **Unggahan**: hanya foto (JPG, PNG, GIF, WebP), maksimal **500 KB** per file. Foto yang lebih besar otomatis diperkecil di browser sebelum diunggah. GIF dan PDF harus sudah di bawah 500 KB.
 
