@@ -53,3 +53,13 @@ services:
         sync: false
       - key: OWNER_PASSWORD
         sync: false
+      - key: OWNER_NAME
+        sync: false
+      - key: PARTNER_NAME
+        sync: false
+      - key: PARTNER_USERNAME
+        sync: false
+      - key: PARTNER_PASSWORD
+        sync: false
+      - key: SUPABASE_FINANCE_BUCKET
+        sync: false

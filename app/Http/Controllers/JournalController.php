@@ -12,18 +12,18 @@ class JournalController
 {
     public function session(Request $request)
     {
-        return response()->json(['authenticated' => Auth::check(), 'needsSetup' => !User::exists(), 'csrf' => csrf_token()])->header('Cache-Control', 'no-store');
+        return response()->json(['authenticated' => Auth::check(), 'needsSetup' => !User::exists(), 'user' => Auth::user()?->profile(), 'csrf' => csrf_token()])->header('Cache-Control', 'no-store');
     }
 
     public function setup(Request $request)
     {
         abort_if(User::exists(), 409, 'Akun sudah dibuat. Silakan masuk.');
-        $values = $request->validate(['username' => 'required|string|min:3|max:80', 'password' => 'required|string|min:8|max:128']);
+        $values = $request->validate(['name' => 'nullable|string|max:80', 'username' => 'required|string|min:3|max:80', 'password' => 'required|string|min:8|max:128']);
         // A fixed primary key also prevents concurrent requests creating a second owner.
         $user = DB::transaction(fn () => User::create(['id' => 1, ...$values]));
         Auth::login($user);
         $request->session()->regenerate();
-        return response()->json(['ok' => true, 'csrf' => csrf_token()]);
+        return response()->json(['ok' => true, 'user' => $user->profile(), 'csrf' => csrf_token()]);
     }
 
     public function login(Request $request)
@@ -31,7 +31,7 @@ class JournalController
         $credentials = $request->validate(['username' => 'required|string|max:80', 'password' => 'required|string|max:128']);
         if (!Auth::attempt($credentials)) throw ValidationException::withMessages(['username' => 'Nama pengguna atau kata sandi belum cocok.']);
         $request->session()->regenerate();
-        return response()->json(['ok' => true, 'csrf' => csrf_token()]);
+        return response()->json(['ok' => true, 'user' => Auth::user()->profile(), 'csrf' => csrf_token()]);
     }
 
     public function logout(Request $request)

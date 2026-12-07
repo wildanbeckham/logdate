@@ -3,7 +3,7 @@ import { ArrowUpRight, CalendarDays, Camera, Heart, Images, LockKeyhole, Pause, 
 import { pickWallPhotos } from './memory-wall.js';
 import './memory-wall.css';
 
-export default function MemoryWall({ data, onSelect, onOpenCms }) {
+export default function MemoryWall({ data, onSelect, onOpenCms, authenticated }) {
   const [photos, setPhotos] = useState(() => pickWallPhotos(data.memories));
   const canvas = useRef(null);
   const [motionPaused, setMotionPaused] = useState(false);
@@ -27,7 +27,7 @@ export default function MemoryWall({ data, onSelect, onOpenCms }) {
     <header className="wall-header">
       <a href="#/" className="brand" aria-label="Antara Kita, beranda"><Heart size={21} strokeWidth={1.4} /><span>antara<span className="brand-italic">kita</span>.</span></a>
       <span className="wall-header-note">a tiny universe of us</span>
-      <button className="wall-private" onClick={onOpenCms}><LockKeyhole size={14} /><span>Ruang Kita</span><ArrowUpRight size={14} /></button>
+      <button className="wall-private" onClick={onOpenCms}><LockKeyhole size={14} /><span>{authenticated ? 'Buka CMS' : 'Login CMS'}</span><ArrowUpRight size={14} /></button>
     </header>
 
     <div className="wall-atmosphere" aria-hidden="true">
@@ -58,7 +58,7 @@ export default function MemoryWall({ data, onSelect, onOpenCms }) {
     <div className="wall-center">
       <span className="wall-love-mark" aria-hidden="true"><Heart size={30} strokeWidth={1.15} /><span>✧</span></span>
       <p className="wall-eyebrow">IN ALL THE WORLD, IT'S YOU.</p>
-      <h1>{data.settings.names}</h1>
+      <h1 className="wall-names">{data.settings.names.split('&').map((name, i) => <React.Fragment key={i}>{i > 0 && <span className="wall-name-divider">&amp;</span>}<span className="wall-person-name">{name.trim()}</span></React.Fragment>)}</h1>
       <p className="wall-tagline">{data.settings.tagline}</p>
       <div className="wall-anniversary"><span /><Heart size={11} /><p><strong>{Math.abs(days).toLocaleString('id-ID')}</strong> {days < 0 ? 'hari menuju cerita kita' : 'hari memilih satu sama lain'}</p><span /></div>
       <p className="wall-since">sejak {dateLabel}</p>

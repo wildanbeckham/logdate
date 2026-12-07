@@ -25,6 +25,9 @@ Untuk pengembangan, jalankan `npm run dev` di terminal kedua sambil `npm start` 
 - CMS berlogin: tambah, edit, dan hapus kenangan, lokasi, tanggal, cerita, serta unggahan.
 - Date schedule: lokasi, tanggal, jam WIB, kategori, catatan, status selesai, dan tautan Google Calendar.
 - Pengaturan nama pasangan, cerita, kutipan, serta tanggal jadian default **28 Juni 2026**.
+- **Dua akun pasangan**: akun pertama dibuat lewat Ruang Kita, akun kedua dibuat dari tab **Akun Kita** (maksimal 2 akun). Keduanya bisa melihat dan mengubah semua data; setiap catatan menyimpan siapa yang membuat, mengubah, dan mengunggah.
+- **Rumah Tangga** (`#/rumah-tangga`, perlu login): gaji kedua pasangan dijumlah per bulan, lalu dibagi ke pos (keluarga, uang bulanan, tabungan, dll.). Setiap pos bisa dipecah lagi ke rincian yang ditambah sendiri. Bulan baru bisa disalin dari bulan sebelumnya.
+- **Keuangan** (`#/keuangan`, perlu login): daftar pemasukan/pengeluaran per bulan, filter per jenis dan per orang, lampiran struk (JPG/PNG/GIF/WebP/PDF, maks. 5 file × 10 MB) beserta nama pengunggah. File hanya bisa dibuka lewat akun yang login, tidak lewat URL publik.
 - Responsif, navigasi keyboard, dialog dengan focus trap bawaan browser, dan dukungan reduced motion.
 
 Instalasi baru berisi **0 kenangan dan 0 jadwal**. Nama default **Febi Herlina Wati & Wildan Beckham Surtanik**, tanggal jadian **28 Juni 2026**. Akun awal dapat dibuat dari `OWNER_USERNAME` dan `OWNER_PASSWORD` saat seeding. Seeder tidak mengganti akun atau pengaturan yang sudah ada.
@@ -74,6 +77,8 @@ Untuk MySQL, isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB
 | `SUPABASE_STORAGE_BUCKET` | `memories` |
 | `SUPABASE_STORAGE_PUBLIC_URL` | `https://PROJECT_REF.supabase.co/storage/v1/object/public/memories` |
 | `OWNER_USERNAME`, `OWNER_PASSWORD` | Akun login awal, username minimal 3 dan password minimal 8 karakter |
+| `OWNER_NAME`, `PARTNER_NAME`, `PARTNER_USERNAME`, `PARTNER_PASSWORD` | Opsional: nama tampilan dan akun pasangan (akun kedua). Hanya dibuat jika belum ada |
+| `SUPABASE_FINANCE_BUCKET` | Opsional tapi disarankan: bucket **privat** untuk struk/bukti keuangan. Jika kosong, file disimpan di bucket `memories` dengan nama acak |
 
 Container membangun React, menjalankan migrasi dan seeder, lalu melayani Laravel melalui Apache. Database dan foto berada di Supabase. Session/cache bersifat lokal: pengguna perlu login lagi setelah restart/redeploy. Seeding berulang tidak menghapus isi album atau mengganti password akun yang sudah ada. Hubungan GitHub saja belum mengisi kredensial database/storage.
 

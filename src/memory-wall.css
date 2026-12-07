@@ -81,7 +81,10 @@
 .wall-love-mark { display: inline-block; position: relative; color: #a7797e; margin-bottom: 14px; transform: rotate(-10deg); }
 .wall-love-mark > span { position: absolute; top: -9px; right: -14px; color: #b29b78; font-size: 21px; }
 .wall-eyebrow { font-size: 7px; letter-spacing: 2.8px; color: #9c8f7d; margin-bottom: 15px; }
-.wall-center h1 { font: italic 500 clamp(36px, 4.5vw, 68px)/1.13 var(--serif); letter-spacing: -2.4px; color: var(--burgundy); margin-bottom: 17px; overflow-wrap: anywhere; max-height: 2.4em; overflow: auto; pointer-events: auto; scrollbar-width: thin; }
+.wall-center h1 { font: italic 500 clamp(36px, 4.5vw, 68px)/1.13 var(--serif); letter-spacing: -2.4px; color: var(--burgundy); margin-bottom: 17px; overflow-wrap: anywhere; }
+.wall-center h1.wall-names { font-size: clamp(24px, min(3.1vw, 4.8dvh), 46px); line-height: 1.22; letter-spacing: -.8px; }
+.wall-person-name { display: block; text-wrap: balance; }
+.wall-name-divider { display: block; font-size: .55em; line-height: 1.5; color: #a7797e; }
 .wall-tagline { font-size: 11px; line-height: 1.9; color: #928374; max-width: 310px; margin: 0 auto 23px; }
 .wall-anniversary { display: flex; justify-content: center; align-items: center; gap: 7px; color: #a48979; }
 .wall-anniversary > span { height: 1px; width: 23px; background: #cdbdaf; margin: 0 3px; }
@@ -132,6 +135,7 @@
   .wall-slot-5 { --x: 105%; --y: 48%; --rotation: 14deg; width: 21vw; }
   .wall-slot-6, .wall-slot-7 { display: none; }
   .wall-center { width: 76vw; max-width: 350px; top: 49%; }
+  .wall-center h1.wall-names { font-size: clamp(23px, min(7vw, 3.9dvh), 32px); }
   .wall-center h1 { font-size: clamp(35px, 10vw, 49px); letter-spacing: -1.5px; margin-bottom: 13px; }
   .wall-love-mark { margin-bottom: 9px; }
   .wall-love-mark > svg { width: 24px; height: 24px; }
@@ -163,6 +167,7 @@
 @media (max-height: 480px) { .wall-header { padding: 12px 22px; } .wall-header .brand { font-size: 22px; } .wall-header-note { display: none; } .wall-photos { inset: 55px 0 62px; } .wall-photo-position { width: min(16vw, 115px); } .wall-slot-4, .wall-slot-5, .wall-slot-6, .wall-slot-7 { display: none; } .wall-center { top: 48%; } .wall-center h1 { font-size: 32px; margin-bottom: 8px; } .wall-tagline { font-size: 9px; margin-bottom: 10px; max-height: 36px; overflow: auto; pointer-events: auto; } .wall-love-mark, .wall-instruction { display: none; } .wall-eyebrow { font-size: 6px; margin-bottom: 10px; } .wall-footer { padding: 10px 20px; } .wall-dock { padding: 11px 17px; } .wall-shuffle { bottom: 12px; right: 16px; transform: none; } .wall-shuffle span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .wall-photo, .wall-photo-position { animation: none; transition: none; } }
 @media (max-height: 480px) { .wall-motion { top: 57px; right: 16px; } }
+@media (max-height: 480px) { .wall-center h1.wall-names { font-size: clamp(18px, 5.5dvh, 26px); line-height: 1.1; } .wall-name-divider { line-height: 1.1; } }
 @media (prefers-reduced-motion: reduce) {
   .wall-atmosphere *, .wall-atmosphere *::before, .wall-atmosphere *::after { animation: none !important; transition: none !important; }
   .wall-depth { transform: none; }

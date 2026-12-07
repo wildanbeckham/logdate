@@ -16,12 +16,19 @@ class DatabaseSeeder extends Seeder
             'tagline' => 'Hal-hal sederhana, terasa istimewa kalau bersamamu.',
             'about' => 'Ini ruang kecil untuk cerita dan kenangan kita berdua.',
         ]);
-        if (!User::exists() && config('auth.owner.username') && config('auth.owner.password')) {
-            $owner = Validator::make(config('auth.owner'), [
-                'username' => 'required|string|min:3|max:80',
-                'password' => 'required|string|min:8|max:128',
-            ])->validate();
-            User::create(['id' => 1, ...$owner]);
-        }
+        // Accounts are only created when missing; existing passwords are never replaced.
+        $this->account(1, config('auth.owner'));
+        if (User::whereKey(1)->exists()) $this->account(2, config('auth.partner'));
+    }
+
+    private function account(int $id, array $values): void
+    {
+        if (User::whereKey($id)->exists() || empty($values['username']) || empty($values['password'])) return;
+        $values = Validator::make($values, [
+            'name' => 'nullable|string|max:80',
+            'username' => 'required|string|min:3|max:80|unique:users,username',
+            'password' => 'required|string|min:8|max:128',
+        ])->validate();
+        User::create(['id' => $id, ...$values]);
     }
 }
